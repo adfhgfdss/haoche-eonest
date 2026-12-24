@@ -1,0 +1,135 @@
+此软件的后端语言是Python，前端是Java  前端用的是html界面所以前端表现不是很好 如果你有时间的话可以把前端改为原生界面 喵~
+此软件仅开源没有提供服务，所以普通用户需要一台nas或服务器，服务器不需要太多的算力，主要是储存空间需要大一点，主要看个人使用
+作者比较懒，而且分手后也不使用此软件了，里面有很多功能都没有完善，还需要打磨，作者也只不过是一个16岁的高中生罢了，如果有比较厉害的可以尝试修改源码，如果没有能力的用户也可以在  https://yascyhfk.haoche.icu  这个网站上提交用户反馈，我看到了都会改的，只不过可能没有那么及时 喵~
+希望可以帮助到更多情侣吧，此源码会保持更新注意定时查看githup仓库哦 喵~
+
+目录结构
+eonest/
+├── README.md            功能、架构、快速开始、自签证书、安全须知
+├── LICENSE              MIT
+├── core.py / api_server.py / admin_server.py / apkgen.py
+├── templates/  static/  管理后台页面与样式
+├── ui/app/              App 前端（无构建，单页）
+├── android/             清单 + res + Java + build.sh（build/ 与 assets/ui 已忽略）
+├── docs/部署.md  docs/接口速查.md
+├── docker-compose.yml  Dockerfile  .env.example
+└── data/.gitkeep  static/dl/.gitkeep
+
+部署说明
+一、准备
+服务器需要 Docker 和 docker compose；域名解析到这台机器，并准备好 443 证书（Let's Encrypt 或已有证书都行）。
+
+二、起服务
+
+```
+git clone <你的仓库> eonest && cd eonest
+cp .env.example .env
+vim .env      # 只改一行：EONEST_ADMIN_PASSWORD=16位以上强密码，其余留空
+docker compose up -d --build
+docker compose ps
+curl -s http://127.0.0.1:8000/api/health
+```
+
+最后一条命令应返回 `{"ok":true,"service":"eonest-api",...}`；其中 `endpoint` 为空是正常的，因为这个版本不预置任何地址。
+
+三、两个端口的分工
+
+- `8000`：给手机 App 使用，包括数据接口和安装包下载；需要经 HTTPS 反向代理暴露到公网。
+- `8001`：管理后台；它默认只绑定 `127.0.0.1`，**任何情况下都不要将它暴露到公网**。若需远程管理，请使用 SSH 隧道：
+
+```
+ssh -L 8001:127.0.0.1:8001 用户@服务器
+# 本地浏览器开 http://127.0.0.1:8001/admin/login
+```
+
+后台账号和密码就是 `.env` 里的那两个值；它们只在首次启动时写入数据库，之后修改 env 不会改密码。
+
+四、反向代理（Nginx 示例，换成自己的域名和证书路径）
+
+```
+server {
+    listen 443 ssl http2;
+    server_name eonest.example.com;
+    ssl_certificate     /etc/letsencrypt/live/eonest.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/eonest.example.com/privkey.pem;
+    client_max_body_size 32m;
+
+    location / {
+        proxy_pass http://127.0.0.1:8000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+```
+
+Caddy 只需两行：`eonest.example.com { reverse_proxy 127.0.0.1:8000 }`。
+没有公网 IP 时，可以用 frp、cloudflared 或 Tailscale 把 **8000** 映射出去，但仍然不要把 8001 暴露出去。
+
+五、登录后台后要完成四项设置
+
+1. 系统设置 → App 直连地址：填入 `https://你的域名`，并勾选「设为主线」。
+2. 站点信息：设置 App 名称、公告、注册开关、邮箱验证开关、未配对文案。
+3. 邮件：如果要使用找回密码或邮箱验证，就填写 SMTP；如果没有邮箱服务，就把邮箱验证关闭。
+4. 地图、音源、视频源：不配置也能运行，但位置页只会显示坐标，一起听和一起看会为空。
+
+六、出安装包（二选一）
+
+A. 后台一键生成，不用安装 Android SDK：
+
+```
+mkdir -p data/apk
+cp your-release.jks data/apk/eonest.jks             # 必须 JKS 格式，PKCS12 先转
+printf '%s' '证书口令' > data/apk/keystore.pass      # 纯文本，无换行
+cp 某个已签名包.apk data/static/dl/eonest-r154.apk   # 模板包，命名 eonest-r<版本号>.apk
+docker compose restart
+```
+
+在后台「生成安装包」卡片会显示「签名证书：就绪」「模板包：eonest-r154.apk」，点「立即生成」即可拿到 `https://域名/static/dl/gen/xxx.apk`，后台只保留最近 10 个。
+原理是**把主线地址写入安装包并重新进行 v2 签名**，因此模板包必须用同一张证书签名，否则覆盖安装会报签名不一致。
+
+PKCS12 转 JKS：
+
+```
+keytool -importkeystore -srckeystore old.jks -srcstoretype PKCS12 -srcstorepass 口令 \
+  -destkeystore data/apk/eonest.jks -deststoretype JKS -deststorepass 口令 -destkeypass 口令
+```
+
+B. 本地编译：
+
+```
+export ANDROID_SDK=$HOME/Android/Sdk
+export EONEST_KEYS=$PWD/my-release.jks
+export EONEST_KS_PASS='证书口令'
+./android/build.sh      # → android/build/signed.apk
+```
+
+不提供证书时，只会产出未签名包；这种包无法安装，只用于验证编译。自签证书示例：
+
+```
+keytool -genkeypair -v -keystore my-release.jks -alias eonest -keyalg RSA -keysize 2048 -validity 10000
+```
+
+七、发版
+后台「内容 → 版本发布」新建一条（版本号、说明、下载地址），**必须点发布**；草稿不会下发给 App。App 首页会出现「有新版本 x.x.x 点这里更新」，点一下就会在 App 内下载并安装。
+
+八、升级与备份
+
+cp -a data data.bak.$(date +%F)      # 升级前先备份
+git pull && docker compose up -d --build
+
+
+数据全在 data/：eonest.db（含 -wal/-shm）、static/img、static/dl、logs、apk。数据库不自动迁移也不自动备份，因此备份就等于打包这个目录，恢复时把它放回去再 up 即可。
+
+九、常见故障
+
+- 手机一直转圈：地址填错、域名没解析、证书不被信任，或反向代理没有转发 `X-Forwarded-Proto`。
+- 后台打不开：它是 127.0.0.1 绑定，直接访问公网 IP:8001 必然不通，需要走 SSH 隧道。
+- 生成包报「签名证书不在」：`data/apk/eonest.jks` 不是 JKS 格式，或者容器没有重启。
+- 生成包报「没有模板包」：`data/static/dl/` 下没有 `eonest-r*.apk`。
+- 安装时提示「解析包出错」：签名与旧版不同，先卸载旧版再安装。
+
+用户须知和使用方法写的都不是很详细希望各位开发者多点耐心 感谢支持 喵~
+
+

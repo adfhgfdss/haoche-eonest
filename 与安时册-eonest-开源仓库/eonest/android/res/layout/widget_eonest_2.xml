@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/wg_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:padding="6dp">
+
+    <ImageView
+        android:id="@+id/wg_bg_img"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="fitXY"
+        android:contentDescription="背景" />
+
+    <ImageView
+        android:id="@+id/wg_photo"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="centerCrop"
+        android:visibility="gone"
+        android:contentDescription="照片" />
+
+    <LinearLayout
+        android:id="@+id/wg_card"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:gravity="center_vertical|start"
+        android:padding="14dp"
+        android:background="@android:color/transparent">
+
+        <TextView
+            android:id="@+id/wg_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="与安时册"
+            android:textSize="11sp"
+            android:letterSpacing="0.12"
+            android:shadowColor="#66000000"
+            android:shadowRadius="6"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:textColor="#B35D78"
+            android:maxLines="1" />
+
+        <TextView
+            android:id="@+id/wg_days"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:text="在一起"
+            android:textSize="24sp"
+            android:textStyle="bold"
+            android:shadowColor="#66000000"
+            android:shadowRadius="7"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:textColor="#221D1F"
+            android:maxLines="2"
+            android:ellipsize="end" />
+
+        <TextView
+            android:id="@+id/wg_sub"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:text="点开看看今天"
+            android:textSize="11sp"
+            android:shadowColor="#66000000"
+            android:shadowRadius="6"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:textColor="#8A7078"
+            android:maxLines="2"
+            android:ellipsize="end" />
+    </LinearLayout>
+</FrameLayout>

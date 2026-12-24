@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-glass="natural" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="theme-color" content="#f8e7e1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>与安时册</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+
+<div class="bg-photo" id="bgPhoto"></div>
+<div class="bg"></div>
+
+<!-- ========== 启动 ========== -->
+<section id="boot" class="loading-screen">
+  <div class="ring"></div>
+  <div id="bootText">正在连接</div>
+</section>
+
+<!-- ========== 登录 / 注册 ========== -->
+<section id="auth" class="screen hide">
+  <div class="auth-card glass">
+    <div class="auth-brand">
+      <h1>与安时册</h1>
+      <div class="sub">EONEST</div>
+    </div>
+
+    <div class="auth-tabs">
+      <button data-mode="login" class="on">登录</button>
+      <button data-mode="register">注册</button>
+      <button data-mode="reset">找回</button>
+    </div>
+
+    <form id="authForm" autocomplete="on">
+      <div class="field">
+        <label>邮箱</label>
+        <input class="input" type="email" name="email" id="authEmail"
+               placeholder="you@example.com" autocomplete="username" required>
+      </div>
+
+      <div class="field" id="codeField" style="display:none">
+        <label>邮箱验证码</label>
+        <div class="code-row">
+          <input class="input" type="text" name="code" id="authCode"
+                 inputmode="numeric" maxlength="6" placeholder="6 位数字">
+          <button type="button" class="btn ghost sm" id="sendCodeBtn">获取</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>密码</label>
+        <input class="input" type="password" name="password" id="authPass"
+               placeholder="至少 8 位" autocomplete="current-password" required>
+      </div>
+
+      <div class="field" id="nickField" style="display:none">
+        <label>昵称（可留空）</label>
+        <input class="input" type="text" name="nickname" id="authNick" maxlength="20"
+               placeholder="TA 会看到这个名字">
+      </div>
+
+      <div style="height:6px"></div>
+      <button class="btn wide" id="authSubmit" type="submit">登录</button>
+    </form>
+
+    <div class="auth-foot">
+      <span id="authFoot">还没有账号？</span>
+      <a href="javascript:;" id="authSwitch">去注册</a>
+    </div>
+
+    <div class="auth-note" id="authNote">只支持 App 内登录</div>
+  </div>
+</section>
+
+<!-- ========== 主界面 ========== -->
+<section id="app" class="screen hide">
+  <header class="app-head">
+    <div>
+      <h1>与安时册</h1>
+      <div class="sub" id="headSub">EONEST</div>
+    </div>
+    <div class="head-date" id="headDate"></div>
+  </header>
+
+  <main>
+    <section class="page on" id="page-home"></section>
+    <section class="page" id="page-together"></section>
+    <section class="page" id="page-location"></section>
+    <section class="page" id="page-me"></section>
+  </main>
+
+  <section class="subpage" id="subpage"></section>
+
+  <button class="fab" id="fab" aria-label="记录">
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+         stroke-width="2.2" stroke-linecap="round">
+      <path d="M12 5v14M5 12h14"/>
+    </svg>
+  </button>
+
+  <nav class="tabbar">
+    <button class="tab on" data-tab="home">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 10.4 12 3l9 7.4"/><path d="M5.6 9.2V20h12.8V9.2"/><path d="M9.8 20v-5.4h4.4V20"/>
+      </svg>
+      <span>首页</span>
+    </button>
+    <button class="tab" data-tab="together">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 20.2S3.8 15.4 3.8 9.9A4.3 4.3 0 0 1 12 8a4.3 4.3 0 0 1 8.2 1.9c0 5.5-8.2 10.3-8.2 10.3Z"/>
+      </svg>
+      <span>一起</span>
+    </button>
+    <div></div>
+    <button class="tab" data-tab="location">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 12h16"/><path d="M8 8l-4 4 4 4"/><path d="M16 8l4 4-4 4"/>
+      </svg>
+      <span>共享</span>
+    </button>
+    <button class="tab" data-tab="me">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="8.4" r="3.7"/><path d="M4.8 20c.9-3.8 3.7-6 7.2-6s6.3 2.2 7.2 6"/>
+      </svg>
+      <span>我的</span>
+    </button>
+  </nav>
+</section>
+
+<!-- ========== 通用抽屉 ========== -->
+<div class="sheet-mask" id="sheetMask">
+  <div class="sheet" id="sheetBody"></div>
+</div>
+
+<!-- ========== 图片查看器 ========== -->
+<div class="viewer" id="viewer">
+  <div class="viewer-bar">
+    <span id="viewerIdx">1 / 1</span>
+    <div class="vb-acts">
+      <button id="viewerSave">保存到相册</button>
+      <button id="viewerClose">关闭</button>
+    </div>
+  </div>
+  <div class="viewer-stage" id="viewerStage"></div>
+  <div class="viewer-cap" id="viewerCap"></div>
+</div>
+
+<div class="notice-modal" id="noticeModal"></div>
+
+<div class="toast" id="toast"></div>
+<div class="offline-bar" id="offlineBar">网络连接不上，正在重试</div>
+<audio id="audio" preload="none"></audio>
+
+<script src="app.js"></script>
+</body>
+</html>

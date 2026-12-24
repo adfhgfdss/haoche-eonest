@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{% block title %}概览 · 与安时册{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>概览</h1>
+    <p>数据每刷新一次就重新统计，来源是同一个 SQLite 库</p>
+  </div>
+  <div class="row">
+    <a class="btn ghost sm" href="/admin">刷新</a>
+    <a class="btn ghost sm" href="/admin/export/users.csv">导出用户 CSV</a>
+  </div>
+</div>
+
+<div class="grid g4">
+  <div class="kpi"><div class="label">注册用户</div><div class="value rose">{{ stats.users }}</div>
+    <div class="sub">今日新增 {{ stats.today_users }}</div></div>
+  <div class="kpi"><div class="label">今日活跃</div><div class="value hot">{{ stats.today_active }}</div>
+    <div class="sub">按登录去重</div></div>
+  <div class="kpi"><div class="label">配对情侣</div><div class="value warm">{{ stats.paired }}</div>
+    <div class="sub">已绑定双人空间</div></div>
+  <div class="kpi"><div class="label">累计听歌</div><div class="value ok">{{ stats.listen_hours }}</div>
+    <div class="sub">小时（两人合计）</div></div>
+</div>
+
+<div class="grid g2" style="margin-top:16px">
+  <div class="card">
+    <h2>近 14 天趋势 <span class="tag">新用户 / 动态 / 照片</span></h2>
+    <canvas class="hero-chart" id="trend"></canvas>
+    <div class="legend">
+      <span><i style="background:#c8748a"></i>新用户</span>
+      <span><i style="background:#e0955f"></i>动态</span>
+      <span><i style="background:#5d9a6b"></i>照片</span>
+    </div>
+  </div>
+  <div class="card">
+    <h2>内容分布</h2>
+    {% set total = stats.posts + stats.photos + stats.checks + stats.anns + stats.watch + stats.tracks %}
+    {% for nm, v in [('动态', stats.posts), ('照片', stats.photos), ('清单', stats.checks),
+                     ('纪念日', stats.anns), ('一起看', stats.watch), ('曲目', stats.tracks)] %}
+    <div class="bar-row">
+      <span class="nm">{{ nm }}</span>
+      <span class="tr"><i class="fl" style="width:{{ (v / (total or 1) * 100) | round(1) }}%"></i></span>
+      <span class="vv">{{ v }}</span>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="grid g3" style="margin-top:0">
+  <div class="card">
+    <h2>服务状态</h2>
+    <div class="row" style="justify-content:space-between;margin:8px 0">
+      <span class="muted">发信邮箱</span>
+      <span class="badge {{ 'ok' if mail_ok else 'banned' }}">{{ '已配置' if mail_ok else '未配置' }}</span>
+    </div>
+    <div class="row" style="justify-content:space-between;margin:8px 0">
+      <span class="muted">地图</span>
+      <span class="badge ok">{{ map_cfg.name }}</span>
+    </div>
+    <div class="row" style="justify-content:space-between;margin:8px 0">
+      <span class="muted">管理员</span>
+      <span class="badge ok">{{ admins }} 个在用</span>
+    </div>
+    <div class="row" style="justify-content:space-between;margin:8px 0">
+      <span class="muted">用户端</span>
+      <span class="badge muted">仅 APK</span>
+    </div>
+  </div>
+  <div class="card">
+    <h2>最近注册</h2>
+    {% if recent_users %}
+    <table><tbody>
+    {% for u in recent_users %}
+      <tr><td>{{ u.nickname or u.email.split('@')[0] }}<div class="muted">{{ u.email }}</div></td>
+          <td class="right"><span class="badge {{ 'ok' if u.status=='active' else 'banned' }}">{{ '正常' if u.status=='active' else '停用' }}</span></td></tr>
+    {% endfor %}
+    </tbody></table>
+    {% else %}<div class="empty">还没有用户</div>{% endif %}
+  </div>
+  <div class="card">
+    <h2>最近操作</h2>
+    {% if recent_audit %}
+    <table><tbody>
+    {% for a in recent_audit %}
+      <tr><td>{{ a.actor }}<div class="muted">{{ a.action }}</div></td>
+          <td class="right muted">{{ a.created_at | dt }}</td></tr>
+    {% endfor %}
+    </tbody></table>
+    {% else %}<div class="empty">暂无记录</div>{% endif %}
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function(){
+  var S = {{ series | tojson }};
+  var cv = document.getElementById('trend');
+  function draw(){
+    var dpr = window.devicePixelRatio || 1;
+    var w = cv.clientWidth, h = cv.clientHeight;
+    cv.width = w * dpr; cv.height = h * dpr;
+    var c = cv.getContext('2d');
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.clearRect(0, 0, w, h);
+    var padL = 26, padR = 8, padT = 12, padB = 22;
+    var iw = w - padL - padR, ih = h - padT - padB;
+    var keys = ['users', 'posts', 'photos'];
+    var colors = ['#c8748a', '#e0955f', '#5d9a6b'];
+    var max = 1;
+    keys.forEach(function(k){ S[k].forEach(function(p){ if (p.v > max) max = p.v; }); });
+    max = Math.ceil(max * 1.15);
+    // 网格
+    c.strokeStyle = 'rgba(0,0,0,.055)'; c.lineWidth = 1;
+    for (var g = 0; g <= 4; g++){
+      var y = padT + ih * g / 4;
+      c.beginPath(); c.moveTo(padL, y); c.lineTo(w - padR, y); c.stroke();
+      c.fillStyle = '#9d989a'; c.font = '10px -apple-system,sans-serif';
+      c.fillText(String(Math.round(max * (4 - g) / 4)), 2, y + 3);
+    }
+    var n = S.users.length;
+    keys.forEach(function(k, ki){
+      var pts = S[k].map(function(p, i){
+        return [padL + iw * i / Math.max(1, n - 1), padT + ih * (1 - p.v / max)];
+      });
+      // 面积
+      var grad = c.createLinearGradient(0, padT, 0, padT + ih);
+      grad.addColorStop(0, colors[ki] + '44');
+      grad.addColorStop(1, colors[ki] + '05');
+      c.beginPath(); c.moveTo(pts[0][0], padT + ih);
+      pts.forEach(function(p){ c.lineTo(p[0], p[1]); });
+      c.lineTo(pts[pts.length - 1][0], padT + ih); c.closePath();
+      c.fillStyle = grad; c.fill();
+      // 线
+      c.beginPath(); pts.forEach(function(p, i){ i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]); });
+      c.strokeStyle = colors[ki]; c.lineWidth = 2; c.lineJoin = 'round'; c.stroke();
+      // 点
+      pts.forEach(function(p){ c.beginPath(); c.arc(p[0], p[1], 2.4, 0, 6.283); c.fillStyle = colors[ki]; c.fill(); });
+    });
+    // x 轴日期
+    c.fillStyle = '#9d989a'; c.font = '10px -apple-system,sans-serif';
+    [0, Math.floor(n/2), n-1].forEach(function(i){
+      var d = S.users[i].d.slice(5).replace('-', '/');
+      var tw = c.measureText(d).width;
+      var x = padL + iw * i / Math.max(1, n - 1);
+      c.fillText(d, Math.min(w - padR - tw, Math.max(padL, x - tw / 2)), h - 6);
+    });
+  }
+  draw();
+  window.addEventListener('resize', draw);
+})();
+</script>
+{% endblock %}
