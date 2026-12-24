@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}用户反馈 · 与安时册{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>用户反馈</h1><p>App 里「我的 → 意见反馈」提交的内容，都落在这里；回复后 App 端能看到</p></div>
+</div>
+{% if msg %}<div class="card" style="padding:12px 16px;margin-bottom:14px;border-left:3px solid #d98fa2">{{ msg }}</div>{% endif %}
+
+<div class="card">
+  <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:12px">
+    <a class="btn ghost sm" href="/admin/feedback">全部 {{ counts.all }}</a>
+    <a class="btn ghost sm" href="/admin/feedback?status=open">待处理 {{ counts.open }}</a>
+    <a class="btn ghost sm" href="/admin/feedback?status=done">已处理 {{ counts.done }}</a>
+  </div>
+
+  <div class="sect-title">快捷回复模板（点一下直接填进回复框）</div>
+  <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:10px">
+    {% for q in quick %}
+    <form method="post" action="/admin/feedback/quick/del" style="display:inline">
+      <input type="hidden" name="text" value="{{ q }}">
+      <button class="btn ghost sm" title="点一下删除这条模板">{{ q }} <span style="opacity:.5">×</span></button>
+    </form>
+    {% else %}
+    <span class="muted" style="font-size:12.5px">还没有模板，下面加一条</span>
+    {% endfor %}
+  </div>
+  <form method="post" action="/admin/feedback/quick/add" class="row" style="gap:8px;align-items:flex-end">
+    <div style="flex:1"><label>新增模板</label>
+      <input type="text" name="text" required maxlength="120" placeholder="例如：已经修好了，更新到最新版就能用"></div>
+    <button class="btn sm">添加</button>
+  </form>
+</div>
+
+<script>
+  function fillReply(id, el) {
+    var ta = document.getElementById('rp' + id);
+    if (!ta) return;
+    var t = el.getAttribute('data-t') || '';
+    ta.value = ta.value ? ta.value + '\n' + t : t;
+    ta.focus();
+  }
+</script>
+
+<div class="card">
+  {% if items %}
+  {% for f in items %}
+  <div class="card" style="padding:14px 16px;margin-bottom:10px">
+    <div class="row" style="justify-content:space-between;align-items:flex-start;gap:10px">
+      <div>
+        <strong>{{ f.nickname or f.email or '匿名' }}</strong>
+        <span class="badge {{ 'ok' if f.status=='done' else 'owner' }}">{{ '已处理' if f.status=='done' else '待处理' }}</span>
+        <span class="badge muted">{{ f.kind }}</span>
+        <div class="muted" style="font-size:11.5px">{{ f.email }} · {{ f.created_at | ts }}</div>
+      </div>
+      <div>
+        <form method="post" action="/admin/feedback/{{ f.id }}/status" style="display:inline">
+          <input type="hidden" name="status" value="{{ 'open' if f.status=='done' else 'done' }}">
+          <button class="btn ghost sm">{{ '标回未处理' if f.status=='done' else '标为已处理' }}</button>
+        </form>
+        <form method="post" action="/admin/feedback/{{ f.id }}/delete" style="display:inline"
+              onsubmit="return confirm('删除这条反馈？')">
+          <button class="btn danger sm">删除</button>
+        </form>
+      </div>
+    </div>
+    <div style="margin-top:10px;font-size:13.5px;line-height:1.75;white-space:pre-wrap">{{ f.content }}</div>
+    {% if f.contact %}<div class="muted" style="margin-top:8px">联系方式：{{ f.contact }}</div>{% endif %}
+
+    {% if f.reply %}
+    <div style="margin-top:12px;padding:10px 12px;border-radius:10px;background:rgba(217,143,162,.12);border-left:3px solid #d98fa2">
+      <div class="muted" style="font-size:11.5px">官方回复 · {{ f.replied_at | ts }}</div>
+      <div style="font-size:13px;line-height:1.7;white-space:pre-wrap;margin-top:4px">{{ f.reply }}</div>
+    </div>
+    {% endif %}
+
+    <form method="post" action="/admin/feedback/{{ f.id }}/reply" style="margin-top:12px">
+      <label style="font-size:12.5px">回复用户</label>
+      <textarea id="rp{{ f.id }}" name="reply" rows="2" placeholder="写一句回复，App 端「反馈记录」里能看到">{{ f.reply }}</textarea>
+      <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center">
+        <button class="btn sm">发送回复</button>
+        {% for q in quick %}
+        <button class="btn ghost sm" type="button" data-t="{{ q }}" onclick="fillReply({{ f.id }}, this)">{{ q }}</button>
+        {% endfor %}
+      </div>
+    </form>
+  </div>
+  {% endfor %}
+  {% else %}
+  <div class="empty">还没有反馈</div>
+  {% endif %}
+</div>
+{% endblock %}

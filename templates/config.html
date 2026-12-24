@@ -1,0 +1,342 @@
+{% extends "base.html" %}
+{% block title %}系统设置 · 与安时册{% endblock %}
+{% block scripts %}<style>
+.ep-row{display:flex;justify-content:space-between;align-items:center;gap:12px;
+  padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.55);
+  border:1px solid rgba(210,190,185,.35);margin-bottom:8px;flex-wrap:wrap}
+.ep-main{display:flex;align-items:center;gap:8px;min-width:0;flex:1}
+.ep-url{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.ep-ops{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ep-res{font-size:12px;min-width:78px}
+.ep-res.ok{color:#2f8f4e}
+.ep-res.bad{color:#c0392b}
+.btn.ghost{background:rgba(255,255,255,.6);color:#7a5a5a;border:1px solid rgba(200,175,170,.6)}
+.btn.ghost:disabled{opacity:.4}
+</style>
+{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>系统设置</h1><p>站点、地图、音源、视频源都在这里，App 下次刷新自动生效</p></div></div>
+{% if msg %}<div class="flash ok">{{ msg }}</div>{% endif %}
+
+<div class="grid g2">
+  <div class="card">
+    <h2>站点</h2>
+    <form method="post" action="/admin/config/site">
+      <label>应用名称</label>
+      <input type="text" name="app_name" value="{{ s.app_name }}">
+      <label>关于页文案（App「我的 → 公告与版本」上方那段话，也显示在官网）</label>
+      <textarea name="about_text" rows="4" placeholder="留空用内置默认文案">{{ s.about_text }}</textarea>
+      <label>未配对时的首页文案（一行一条，随机显示；留空用内置两条）</label>
+      <textarea name="unpaired_texts" rows="3" placeholder="TA还没有来到你的世界中哦(Ｔ▽Ｔ)">{{ unpaired_texts or '' }}</textarea>
+      <label>启动提示</label>
+      <textarea name="site_notice" rows="2" placeholder="留空则不显示">{{ s.site_notice }}</textarea>
+      <label>APK 下载地址（更新弹窗用它）</label>
+      <input type="text" name="apk_url" value="{{ s.apk_url }}"
+             placeholder="https://your-server.com/download/eonest.apk">
+      <label class="row" style="margin-top:10px">
+        <input type="checkbox" name="register_open" value="1" style="width:auto"
+               {{ 'checked' if s.register_open=='1' }}> 开放注册
+      </label>
+      <div style="height:12px"></div>
+      <button class="btn">保存</button>
+    </form>
+    <div class="sect-title">访问方式</div>
+    <div class="row" style="justify-content:space-between;margin:6px 0">
+      <span class="muted">用户端</span><span class="badge muted">仅 APK，网页版已关闭</span>
+    </div>
+    <div class="row" style="justify-content:space-between;margin:6px 0">
+      <span class="muted">主直连</span><code>{{ endpoint }}</code>
+    </div>
+    <div class="row" style="justify-content:space-between;margin:6px 0">
+      <span class="muted">备用直连</span>{% if fallback %}<code>{{ fallback }}</code>{% else %}<span class="muted">未设置</span>{% endif %}
+    </div>
+    <div class="row" style="justify-content:space-between;margin:6px 0">
+      <span class="muted">管理后台</span><span class="badge ok">仅内网 8001</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>地图 <span class="tag">位置页用</span></h2>
+    <form method="post" action="/admin/config/map">
+      <label>服务商</label>
+      <select name="map_provider" id="mp">
+        {% for key, p in presets.items() %}
+        <option value="{{ key }}" {{ 'selected' if s.map_provider==key }}>{{ p.name }}</option>
+        {% endfor %}
+      </select>
+      <label>Key（高德/OSM 可留空，天地图必填）</label>
+      <input type="text" name="map_key" value="{{ s.map_key }}" placeholder="天地图的 tk">
+      <label>瓦片地址模板（留空用服务商默认）</label>
+      <input type="text" name="map_tile" value="{{ s.map_tile }}"
+             placeholder="https://…/{z}/{x}/{y}.png">
+      <label>默认缩放 {{ s.map_zoom }}</label>
+      <input type="number" name="map_zoom" value="{{ s.map_zoom }}" min="3" max="19">
+      <div style="height:12px"></div>
+      <button class="btn">保存地图</button>
+    </form>
+    <p class="muted" style="margin-top:12px">当前：{{ map_cfg.name }}{% if not map_cfg.enabled %}（未启用）{% endif %}。
+      瓦片支持 <code>{z}</code> <code>{x}</code> <code>{y}</code> <code>{s}</code> <code>{key}</code> 占位。</p>
+  </div>
+</div>
+
+<div class="card" style="margin-bottom:18px">
+  <h2>App 直连地址 <span class="tag">按顺序自动切换</span></h2>
+  <p class="muted" style="margin:-4px 0 12px">列表第一条是主地址，其余为备用。App 启动时按顺序探测，
+    哪个先通就走哪个；某一条中途断掉会自动换下一条。排第一的就是主线，也可以直接勾「设为主线」。</p>
+  <form method="post" action="/admin/config/endpoint/add" class="row" style="gap:10px;align-items:flex-end">
+    <div style="flex:1">
+      <label>添加链接地址</label>
+      <input type="text" name="url" required placeholder="https://app.example.com 或 http://1.2.3.4:8060">
+    </div>
+    <label class="row" style="gap:6px;margin-bottom:8px;white-space:nowrap">
+      <input type="checkbox" name="as_main" value="1" style="width:auto"> 设为主线
+    </label>
+    <button class="btn" style="margin-bottom:2px">添加</button>
+  </form>
+
+  <div id="epList" style="margin-top:14px">
+    {% for u in endpoints %}
+    <div class="ep-row" data-url="{{ u }}">
+      <div class="ep-main">
+        <span class="badge {{ 'ok' if loop.first else 'muted' }}">{{ '主' if loop.first else '备用 ' ~ loop.index0 }}</span>
+        <code class="ep-url">{{ u }}</code>
+      </div>
+      <div class="ep-ops">
+        <span class="ep-res muted">未测试</span>
+        <button type="button" class="btn ghost ep-test">测试</button>
+        {% if not loop.first %}
+        <form method="post" action="/admin/config/endpoint/main" style="display:inline">
+          <input type="hidden" name="url" value="{{ u }}">
+          <button class="btn ghost">设为主线</button>
+        </form>
+        {% endif %}
+        <form method="post" action="/admin/config/endpoint/up" style="display:inline">
+          <input type="hidden" name="url" value="{{ u }}">
+          <button class="btn ghost" {% if loop.first %}disabled{% endif %}>上移</button>
+        </form>
+        <form method="post" action="/admin/config/endpoint/del" style="display:inline"
+              onsubmit="return confirm('删除这个直连地址？')">
+          <input type="hidden" name="url" value="{{ u }}">
+          <button class="btn ghost">删除</button>
+        </form>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  <p class="muted" style="margin-top:10px">改完保存即可，App 下次启动按新顺序探测；已连上的会话不会断。</p>
+</div>
+
+<div class="card" style="margin:18px 0">
+  <h2>生成安装包 <span class="tag">把主线地址烧进 APK</span></h2>
+  <p class="muted" style="margin:-4px 0 12px">
+    用上面的主线地址重打一个安装包：改的是包内默认连接地址，界面和版本号都不变，老用户照常在线更新。
+  </p>
+  <div class="row" style="gap:16px;flex-wrap:wrap;margin-bottom:12px">
+    <div><span class="muted">模板包</span> <code>{{ apk_tpl or '没有' }}</code></div>
+    <div><span class="muted">签名证书</span>
+      {% if apk_key_ok %}<span class="badge ok">就绪</span>
+      {% else %}<span class="badge" style="background:#fdecea;color:#c0392b">缺失（/data/apk/sign.pem）</span>{% endif %}
+    </div>
+  </div>
+  <button class="btn" id="genBtn" {% if not apk_key_ok or not apk_tpl %}disabled{% endif %}>立即生成</button>
+  <span class="muted" id="genOut" style="margin-left:12px"></span>
+
+  {% if apk_files %}
+  <div class="sect-title">已生成 {{ apk_files|length }} 个</div>
+  {% for f in apk_files %}
+  <div class="ep-row">
+    <div class="ep-main"><code class="ep-url">{{ f.name }}</code>
+      <span class="muted">{{ (f.size/1024)|round(0)|int }} KB</span></div>
+    <div class="ep-ops">
+      <a class="btn ghost" href="{{ apk_pub }}/static/dl/gen/{{ f.name }}" target="_blank">下载</a>
+      <form method="post" action="/admin/apk/del" style="display:inline"
+            onsubmit="return confirm('删除这个安装包？')">
+        <input type="hidden" name="file" value="{{ f.name }}">
+        <button class="btn ghost">删除</button>
+      </form>
+    </div>
+  </div>
+  {% endfor %}
+  {% endif %}
+</div>
+
+<script>
+(function () {
+  var gb = document.getElementById('genBtn');
+  if (gb) gb.addEventListener('click', function () {
+    var out = document.getElementById('genOut');
+    gb.disabled = true; out.textContent = '生成中，大概 1~2 秒…';
+    fetch('/admin/apk/gen', { method: 'POST' })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (j.ok) {
+          out.innerHTML = '好了 · ' + (j.size/1024|0) + ' KB · <a href="' + j.url + '" target="_blank">下载</a>';
+          setTimeout(function () { location.reload(); }, 1200);
+        } else {
+          out.textContent = j.error || '生成失败';
+          gb.disabled = false;
+        }
+      })
+      .catch(function (e) { out.textContent = '请求失败：' + e; gb.disabled = false; });
+  });
+  document.querySelectorAll('.ep-row').forEach(function (row) {
+    var btn = row.querySelector('.ep-test');
+    var out = row.querySelector('.ep-res');
+    btn.addEventListener('click', function () {
+      var u = row.dataset.url;
+      btn.disabled = true;
+      out.className = 'ep-res muted';
+      out.textContent = '测试中…';
+      var fd = new FormData();
+      fd.append('url', u);
+      fetch('/admin/config/endpoint/test', { method: 'POST', body: fd })
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+          if (j.ok) {
+            out.className = 'ep-res ok';
+            out.textContent = '通 · v' + (j.version || '?') + ' · ' + j.ms + 'ms' +
+              (j.hint ? '（' + j.hint + '）' : '');
+          } else {
+            out.className = 'ep-res bad';
+            out.textContent = '不通 · ' + (j.error || '超时') + ' · ' + j.ms + 'ms';
+          }
+        })
+        .catch(function () { out.className = 'ep-res bad'; out.textContent = '测试失败'; })
+        .then(function () { btn.disabled = false; });
+    });
+  });
+})();
+</script>
+
+<div class="grid g2">
+  <div class="card">
+    <h2>音源 <span class="tag">一起听</span></h2>
+    <form method="post" action="/admin/config/sources/add">
+      <input type="hidden" name="kind" value="music">
+      <label>名称</label>
+      <input type="text" name="name" required placeholder="家里 NAS 音乐库">
+      <label>地址（m3u 播放列表 / HTTP 目录 / 单曲）</label>
+      <input type="text" name="url" required placeholder="http://192.168.1.10:5000/music/">
+      <label>类型</label>
+      <select name="stype">
+        <option value="dir">HTTP 目录（自动抓 mp3/flac）</option>
+        <option value="m3u">m3u / m3u8 播放列表</option>
+        <option value="js">JS 音源（.js 文件里写片名和地址）</option>
+      </select>
+      <div style="height:12px"></div>
+      <button class="btn">添加音源</button>
+    </form>
+
+    <details style="margin-top:14px">
+      <summary class="muted" style="cursor:pointer;font-size:13px">或者直接上传 .js / .m3u 文件</summary>
+      <form method="post" action="/admin/config/sources/upload" enctype="multipart/form-data" style="margin-top:10px">
+        <input type="hidden" name="kind" value="music">
+        <label>名称</label>
+        <input type="text" name="name" required placeholder="我的歌单.js">
+        <label>文件</label>
+        <input type="file" name="file" accept=".js,.m3u,.m3u8,.txt,.json" required>
+        <label>类型</label>
+        <select name="stype">
+          <option value="js">JS 音源</option>
+          <option value="m3u">m3u 播放列表</option>
+        </select>
+        <div style="height:10px"></div>
+        <button class="btn ghost">上传并添加</button>
+      </form>
+    </details>
+
+    <div class="sect-title">已接入 {{ music|length }} 个</div>
+    {% for m in music %}
+    <div class="src-row">
+      <div style="flex:1">
+        <div class="nm">{{ m.name }} {% if not m.enabled %}<span class="badge muted">停用</span>{% endif %}
+          {% if m.inline %}<span class="badge ok">已上传</span>{% endif %}</div>
+        <div class="u">{{ m.url or '本地上传的文件' }}</div>
+      </div>
+      <form method="post" action="/admin/config/sources/music/{{ m.id }}/toggle">
+        <button class="btn ghost sm">{{ '停用' if m.enabled else '启用' }}</button>
+      </form>
+      <form method="post" action="/admin/config/sources/music/{{ m.id }}/delete">
+        <button class="btn danger sm">删除</button>
+      </form>
+    </div>
+    {% else %}<div class="empty">还没有音源</div>{% endfor %}
+  </div>
+
+  <div class="card">
+    <h2>视频源 <span class="tag">一起看</span></h2>
+    <form method="post" action="/admin/config/sources/add">
+      <input type="hidden" name="kind" value="video">
+      <label>名称</label>
+      <input type="text" name="name" required placeholder="家里影院 / B 站">
+      <label>地址（单条链接 / m3u 列表 / js 片单）</label>
+      <input type="text" name="url" required placeholder="http://192.168.1.10:5000/list.m3u">
+      <label>类型</label>
+      <select name="stype">
+        <option value="m3u">m3u / js 片单（可导入片名索引）</option>
+        <option value="embed">单条链接（直接播）</option>
+      </select>
+      <div style="height:12px"></div>
+      <button class="btn">添加视频源</button>
+    </form>
+
+    <details style="margin-top:14px">
+      <summary class="muted" style="cursor:pointer;font-size:13px">或者直接上传 .js / .m3u 片单</summary>
+      <form method="post" action="/admin/config/sources/upload" enctype="multipart/form-data" style="margin-top:10px">
+        <input type="hidden" name="kind" value="video">
+        <label>名称</label>
+        <input type="text" name="name" required placeholder="我的片单.js">
+        <label>文件</label>
+        <input type="file" name="file" accept=".js,.m3u,.m3u8,.txt,.json" required>
+        <label>类型</label>
+        <select name="stype">
+          <option value="js">js 片单</option>
+          <option value="m3u">m3u 片单</option>
+        </select>
+        <div style="height:10px"></div>
+        <button class="btn ghost">上传并添加</button>
+      </form>
+    </details>
+
+    <div class="sect-title">已接入 {{ video|length }} 个 · 片名索引 {{ vidx }} 条</div>
+    {% for v in video %}
+    <div class="src-row">
+      <div style="flex:1">
+        <div class="nm">{{ v.name }} {% if not v.enabled %}<span class="badge muted">停用</span>{% endif %}
+          <span class="badge muted">{{ v.type or 'embed' }}</span>
+          {% if v.inline %}<span class="badge ok">已上传</span>{% endif %}</div>
+        <div class="u">{{ v.url or '本地上传的文件' }}</div>
+      </div>
+      <form method="post" action="/admin/config/video/import">
+        <input type="hidden" name="sid" value="{{ v.id }}">
+        <button class="btn ghost sm">导入片名</button>
+      </form>
+      <form method="post" action="/admin/config/sources/video/{{ v.id }}/toggle">
+        <button class="btn ghost sm">{{ '停用' if v.enabled else '启用' }}</button>
+      </form>
+      <form method="post" action="/admin/config/sources/video/{{ v.id }}/delete">
+        <button class="btn danger sm">删除</button>
+      </form>
+    </div>
+    {% else %}<div class="empty">还没有视频源</div>{% endfor %}
+    {% if vidx %}
+    <form method="post" action="/admin/config/video/clear" style="margin-top:10px">
+      <button class="btn ghost sm">清空片名索引</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+<style>
+.ep-row{display:flex;justify-content:space-between;align-items:center;gap:12px;
+  padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.55);
+  border:1px solid rgba(210,190,185,.35);margin-bottom:8px;flex-wrap:wrap}
+.ep-main{display:flex;align-items:center;gap:8px;min-width:0;flex:1}
+.ep-url{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.ep-ops{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ep-res{font-size:12px;min-width:78px}
+.ep-res.ok{color:#2f8f4e}
+.ep-res.bad{color:#c0392b}
+.btn.ghost{background:rgba(255,255,255,.6);color:#7a5a5a;border:1px solid rgba(200,175,170,.6)}
+.btn.ghost:disabled{opacity:.4}
+</style>
+{% endblock %}

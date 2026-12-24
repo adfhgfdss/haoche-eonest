@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}用户 · 与安时册{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>用户</h1><p>按配对组合显示，一对他俩合成一组；配对码每 2 小时自动换新</p></div>
+  <form class="row" method="get" action="/admin/users">
+    <input type="text" name="q" value="{{ q }}" placeholder="邮箱或昵称" style="width:220px">
+    <button class="btn sm">搜索</button>
+  </form>
+</div>
+{% if msg %}<div class="card" style="padding:10px 16px;margin-bottom:0"><strong style="color:var(--rose-deep)">{{ msg }}</strong></div>{% endif %}
+
+<div class="card">
+  <h2>共 {{ groups|length }} 组{% if q %}（搜索：{{ q }}）{% endif %}</h2>
+  {% if groups %}
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>配对组合</th><th>配对码</th><th>数据</th><th>注册</th><th class="right">操作</th></tr></thead>
+    <tbody>
+    {% for g in groups %}
+      <tr>
+        <td>
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+            {% for m in g.members %}
+            <div style="display:flex;gap:8px;align-items:center">
+              <div style="width:30px;height:30px;border-radius:50%;overflow:hidden;background:#f4e3e7;
+                          display:flex;align-items:center;justify-content:center;font-weight:700;color:#a35f74;flex:none">
+                {% if m.avatar %}<img src="{{ m.avatar }}" alt=""
+                     style="width:100%;height:100%;object-fit:cover">{% else %}{{ (m.nickname or m.email)[:1]|upper }}{% endif %}
+              </div>
+              <div>
+                <div><strong style="font-size:12.5px">{{ m.nickname or '未命名' }}</strong>
+                  {% if m.status != 'active' %}<span class="badge banned">停用</span>{% endif %}
+                  {% if m.is_tester %}<span class="badge warn">测试</span>{% endif %}</div>
+                <div class="muted" style="font-size:11px">{{ m.email }}</div>
+              </div>
+            </div>
+            {% if not loop.last %}<span style="color:#c08;font-weight:700">×</span>{% endif %}
+            {% endfor %}
+          </div>
+          <div style="margin-top:8px;display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+            {% if g.kind == 'pair' %}<span class="badge owner">已配对</span>
+            {% else %}<span class="badge muted">单人</span>{% endif %}
+            <a class="btn sm" href="/admin/users/{{ g.members[0].id }}/data">查看数据文件</a>
+          </div>
+        </td>
+        <td>
+          {% for m in g.members %}
+          <div style="margin-bottom:{% if loop.last %}0{% else %}8px{% endif %}">
+            <code style="letter-spacing:2px;font-weight:650;color:var(--ink-1)">{{ m.pair_code or '未生成' }}</code>
+            <div class="muted" style="font-size:11.5px">
+              {% if m.code_left > 60 %}{{ m.code_left // 60 }} 分钟后自动换新{% else %}即将换新{% endif %}
+            </div>
+          </div>
+          {% endfor %}
+        </td>
+        <td class="muted" style="font-size:12.5px;line-height:1.9">
+          相册 {{ g.photos }} · 留言 {{ g.msgs }} · 笔记 {{ g.notes }}<br>
+          清单 {{ g.checks }} · 日子 {{ g.anns }}
+          {% if g.last %}<br><span style="font-size:11.5px">最近留言 {{ g.last | ts }}</span>{% endif %}
+        </td>
+        <td class="muted">{{ g.members[0].created_at | ts }}</td>
+        <td class="right" style="min-width:196px">
+          <div class="uops">
+            <div class="uop-top">
+              {% if g.kind == 'pair' %}
+              <form method="post" action="/admin/users/{{ g.members[0].id }}/unpair"
+                    onsubmit="return confirm('解除这一对的配对？两人各自回到独立空间；已合并的记录留在服务器，重新配对会自动并回来。')">
+                <button class="btn ghost sm">解除配对</button>
+              </form>
+              {% else %}
+              <form method="post" action="/admin/users/{{ g.members[0].id }}/pair"
+                    style="display:inline-flex;gap:6px;align-items:center">
+                <input name="code" maxlength="8" placeholder="对方配对码" autocomplete="off"
+                       style="width:104px;padding:6px 8px;font-size:12px;letter-spacing:1px;text-transform:uppercase">
+                <button class="btn sm">配对</button>
+              </form>
+              {% endif %}
+              <form method="post" action="/admin/users/{{ g.members[0].id }}/clear"
+                    onsubmit="return confirm('清除这组的全部数据？\n留言、日记、相册、打卡、心愿、纪念日、一起听看、位置都会清空，配对也会解除。\n账号本身保留。这一步不能撤销。')">
+                <button class="btn ghost sm">清除数据</button>
+              </form>
+            </div>
+            <div class="uop-list">
+              {% for m in g.members %}
+              <div class="uop">
+                <div class="uop-name" title="{{ m.nickname or m.email }}">{{ (m.nickname or m.email)[:10] }}</div>
+                <div class="uop-act">
+                  <form method="post" action="/admin/users/{{ m.id }}/status" style="display:inline">
+                    <input type="hidden" name="status" value="{{ 'banned' if m.status=='active' else 'active' }}">
+                    <button class="btn ghost xs" title="{{ '停用 ' if m.status=='active' else '恢复 ' }}{{ m.email }}">{{ '停用' if m.status=='active' else '恢复' }}</button>
+                  </form>
+                  <form method="post" action="/admin/users/{{ m.id }}/logout" style="display:inline"
+                        onsubmit="return confirm('让 {{ m.nickname or m.email }} 退出登录？手机上要重新登录。')">
+                    <button class="btn ghost xs" title="下线 {{ m.email }}">下线</button>
+                  </form>
+                  <form method="post" action="/admin/users/{{ m.id }}/tester" style="display:inline">
+                    <input type="hidden" name="is_tester" value="{{ '0' if m.is_tester else '1' }}">
+                    <button class="btn ghost xs" title="切换测试用户身份">{{ '非测试' if m.is_tester else '设测试' }}</button>
+                  </form>
+                  <form method="post" action="/admin/users/{{ m.id }}/delete" style="display:inline"
+                        onsubmit="return confirm('删除用户 {{ m.email }}？其数据不会自动删除。')">
+                    <button class="btn danger xs" title="删除 {{ m.email }}">删除</button>
+                  </form>
+                </div>
+              </div>
+              {% endfor %}
+            </div>
+          </div>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<div class="empty">没有匹配的用户</div>{% endif %}
+</div>
+{% endblock %}
