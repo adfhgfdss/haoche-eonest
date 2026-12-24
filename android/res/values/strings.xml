@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">与安时册</string>
+    <string name="widget_desc">今天的日子和一句话</string>
+    <string name="widget_1">与安时册 · 小卡</string>
+    <string name="widget_2">与安时册 · 方卡</string>
+    <string name="widget_3">与安时册 · 长卡</string>
+</resources>
