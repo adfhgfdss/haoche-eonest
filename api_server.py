@@ -1158,7 +1158,6 @@ def ui_check_delete(request: Request, cid: str):
     return ok()
 
 
-@app.post("/api/ui/message")
 @app.post("/api/ui/feedback")
 async def ui_feedback(request: Request):
     """App 里的用户反馈：内容写进 feedback 表，后台列表看。"""
@@ -1182,6 +1181,7 @@ async def ui_feedback(request: Request):
     return ok({"received": True})
 
 
+@app.post("/api/ui/message")
 async def ui_message(request: Request):
     u = require_user(request)
     form = await request.form()

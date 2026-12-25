@@ -3152,23 +3152,29 @@
 
   function startNotifyPoll(d) {
     if (!N || !has('notify')) return;
-    if (d && d.messages && d.messages.length) {
-      NOTIFY.last = Number(d.messages[0].id) || 0;
-    }
+    var history = (d && d.messages) || [];
+    NOTIFY.last = history.reduce(function (last, message) {
+      return Math.max(last, Number(message.id) || 0);
+    }, 0);
     if (NOTIFY.timer) return;
     NOTIFY.timer = setInterval(function () {
       if (!TOKEN || document.hidden !== true) return;   // 只在前台静默时轮询，避免多占流量
+      var session = TOKEN;
       api('/api/ui/messages?limit=6', null, 'GET').then(function (r) {
-        var list = (r && r.items) || [];
-        if (!list.length) return;
-        var maxId = 0;
+        if (session !== TOKEN || !document.hidden || !r) return;
+        var groups = r.days || [r];
+        var maxId = NOTIFY.last;
         var fromTa = null;
-        for (var i = 0; i < list.length; i++) {
-          var id = Number(list[i].id) || 0;
-          if (id > maxId) maxId = id;
-          if (id > NOTIFY.last && !list[i].mine) fromTa = list[i];
-        }
-        if (maxId > NOTIFY.last && fromTa && NOTIFY.last) {
+        groups.forEach(function (group) {
+          (group.items || []).forEach(function (message) {
+            var id = Number(message.id) || 0;
+            if (id > maxId) maxId = id;
+            if (!message.mine && id > NOTIFY.last && (!fromTa || id > Number(fromTa.id))) {
+              fromTa = message;
+            }
+          });
+        });
+        if (fromTa) {
           nativeNotify('TA 留了句话',
             (fromTa.from || 'TA') + '：' + String(fromTa.content || '').slice(0, 60));
         }
